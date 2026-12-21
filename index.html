@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <title>Ass Hunter (Ruffle)</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #111; }
+    #game { position: relative; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+    #help { position: fixed; bottom: 8px; left: 0; right: 0; text-align: center; color: #ccc; font: 14px sans-serif; }
+    #help b { color: #fff; background: #333; padding: 1px 6px; border-radius: 4px; }
+    ruffle-player, ruffle-object, ruffle-embed { width: 100%; height: 100%; max-width: 1000px; max-height: 750px; }
+    #pause { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+             flex-direction: column; gap: 12px; background: rgba(0,0,0,.6); color: #fff;
+             font: bold 48px sans-serif; cursor: pointer; z-index: 10; }
+    #pause small { font: 16px sans-serif; color: #ccc; }
+    #pause.on { display: flex; }
+    #restart { margin-left: 12px; font: 13px sans-serif; color: #fff; background: #444; border: 1px solid #666;
+               border-radius: 4px; padding: 2px 10px; cursor: pointer; }
+    #restart:hover { background: #555; }
+  </style>
+  <script>
+    if (location.search.includes("debug")) {
+      // debug builds: keep the last 400 trace() lines in window.TR for inspection
+      window.TR = [];
+      const orig = console.log.bind(console);
+      console.log = (...a) => {
+        const m = String(a[0]);
+        if (m.includes("log_adapter")) {
+          TR.push(m.replace(/%c/g, "").replace(/^.*log_adapter\.rs:\d+\s*/, ""));
+          if (TR.length > 400) TR.shift();
+        }
+        orig(...a);
+      };
+    }
+    window.RufflePlayer = window.RufflePlayer || {};
+    window.RufflePlayer.config = {
+      autoplay: "on",
+      unmuteOverlay: "hidden",
+      letterbox: "on",
+      allowScriptAccess: false,
+      logLevel: location.search.includes("debug") ? "info" : "error",
+    };
+  </script>
+  <script src="ruffle/ruffle.js"></script>
+</head>
+<body>
+  <div id="game"></div>
+  <div id="pause">ПАУЗА<small>Esc або клік — продовжити</small></div>
+  <div id="help"><b>W</b> вперед &nbsp; <b>S</b> назад &nbsp; <b>A</b>/<b>D</b> поворот &nbsp; <b>Пробіл</b> постріл &nbsp; <b>R</b> перезарядка &nbsp; <b>Esc</b> пауза &nbsp; <b>Q</b> перезапуск рівня
+    <button id="restart" title="Повернути мисливця на початок рівня, зберігши рахунок, життя й набої">↻ Перезапустити рівень</button></div>
+  <script>
+    window.addEventListener("load", () => {
+      const ruffle = window.RufflePlayer.newest();
+      const player = ruffle.createPlayer();
+      document.getElementById("game").appendChild(player);
+      player.ruffle().load({
+        url: (new URLSearchParams(location.search).get("swf") || "game/asshunter.swf") + "?v=" + Date.now(),
+        parameters: "location=./&gamename=asshunter",
+      });
+
+      // Pause on Esc: freezes the whole SWF (timelines, scripts, sound).
+      // Ruffle shows its own big "play" button while paused; our overlay replaces it
+      if (player.shadowRoot) {
+        const st = document.createElement("style");
+        st.textContent = "#play-button { display: none !important; }";
+        player.shadowRoot.appendChild(st);
+      }
+      const overlay = document.getElementById("pause");
+      const api = player.ruffle();
+      let paused = false;
+      function setPaused(p) {
+        if (p === paused) return;
+        paused = p;
+        if (p) api.suspend(); else api.resume();
+        overlay.classList.toggle("on", p);
+        if (!p) player.focus();
+      }
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!e.repeat) setPaused(!paused);
+        } else if (paused) {
+          // ignore game keys while paused
+          e.stopPropagation();
+        }
+      }, true);
+      overlay.addEventListener("click", () => setPaused(false));
+      window.gamePause = setPaused; // handy for testing
+
+      // Restart level (same as pressing Q in the game): sends Q to the SWF
+      document.getElementById("restart").addEventListener("click", () => {
+        setPaused(false);
+        player.focus();
+        for (const type of ["keydown", "keyup"]) {
+          player.dispatchEvent(new KeyboardEvent(type, { key: "q", code: "KeyQ", keyCode: 81, bubbles: true }));
+        }
+      });
+    });
+  </script>
+</body>
+</html>

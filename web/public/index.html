@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <title>Ass Hunter</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-180.png">
+  <meta name="theme-color" content="#111111">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ass Hunter">
+  <style>
+    @font-face { font-family: "Comic Relief"; src: url(fonts/ComicRelief-Regular.ttf); font-display: swap; }
+    @font-face { font-family: "Comic Relief"; src: url(fonts/ComicRelief-Bold.ttf); font-weight: bold; font-display: swap; }
+    html, body, body * { touch-action: manipulation; }
+    body.touch.playing * { touch-action: none; }
+    html, body { margin: 0; height: 100%; background: #111; color: #eee; font-family: "Comic Relief", "Comic Sans MS", sans-serif; }
+    #game { display: none; width: 100vw; height: calc(100vh - 28px); }
+    #help { position: fixed; bottom: 0; left: 0; right: 0; height: 28px; line-height: 28px; text-align: center;
+            font: 13px sans-serif; color: #bbb; background: #000; }
+    #help b { color: #fff; background: #333; padding: 1px 6px; border-radius: 4px; }
+    #status { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); text-shadow: 1px 1px #000; pointer-events: none; font: 13px sans-serif; color: #9f9; }
+    #status.invite { pointer-events: auto; cursor: pointer; padding: 4px 8px; border: 1px solid #9f9; border-radius: 8px; background: rgba(0,0,0,.55); z-index: 4; }
+    #status.invite:active { background: #363; }
+    #lobby { display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: 3vh; }
+    #title { width: min(652px, 94vw, 75vh); height: auto; background: #cfe3c0; border-radius: 10px; }
+    h1 { margin: 0; color: #ff3b2f; font-size: 44px; text-shadow: 2px 2px #000; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
+    button, input { font: inherit; font-size: 20px; padding: 10px 18px; border-radius: 8px; border: 2px solid #000; }
+    button { color: #000; background: #ffd24a; cursor: pointer; }
+    button:hover { background: #ffe07a; }
+    input { width: 150px; text-transform: uppercase; text-align: center; }
+    #volume { display: grid; grid-template-columns: auto minmax(120px, 220px); gap: 8px 14px; align-items: center; }
+    #volume input { width: 100%; height: 28px; padding: 0; margin: 0; border: 0; background: none; accent-color: #ffd24a; cursor: pointer; }
+    @media (max-height: 500px) { #volume { grid-template-columns: auto 130px auto 130px; } }
+    #version { color: #888; font: 13px sans-serif; margin-top: 8px; }
+    p { margin: 0; color: #bbb; font: 15px sans-serif; max-width: 640px; text-align: center; }
+    #touch { display: none; }
+    @media (pointer: coarse) { #help { display: none; } }
+    body.playing { overflow: hidden; }
+    body.playing #game { display: block; }
+    @media (max-width: 600px), (max-height: 500px) {
+      #lobby { gap: 10px; padding-top: 8px; }
+      h1 { font-size: 26px; }
+      #title { width: min(94vw, 65vh); }
+    }
+    @media (max-height: 500px) {
+      #title { width: 38vh; }
+    }
+    /* phone / tablet */
+    body.touch.playing { position: fixed; inset: 0; touch-action: none;
+      --sl: env(safe-area-inset-left); --sr: env(safe-area-inset-right); --st: env(safe-area-inset-top); --sb: env(safe-area-inset-bottom); overscroll-behavior: none;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    body.touch.playing #help { display: none; }
+    body.touch.playing #touch { display: block; }
+    body.touch #game { width: 100%; height: 100%; }
+    body.touch #status { left: auto; transform: none; max-width: 70px; text-align: right; font-size: 12px; right: calc(4px + var(--sr)); }
+    body.touch #status.invite { max-width: 76px; box-sizing: border-box; padding: 5px 6px; text-align: center; }
+    #zone { position: fixed; left: 0; bottom: 0; width: 50%; height: 100%; touch-action: none; }
+    #stick { position: absolute; left: calc(18px + var(--sl)); bottom: calc(24px + var(--sb));
+      width: 110px; height: 110px; border-radius: 50%; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.35);
+      box-sizing: border-box; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+    #knob { width: 50px; height: 50px; border-radius: 50%; background: rgba(255,210,74,.75); }
+    #touch button { position: fixed; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); color: #fff;
+      background: rgba(40,40,40,.65); display: flex; align-items: center; justify-content: center; touch-action: none; }
+    #touch button:active { filter: brightness(1.6); }
+    #touch svg { width: 55%; height: 55%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    #touch #bFire { width: 84px; height: 84px; background: rgba(200,40,30,.7);
+      right: calc(12px + var(--sr)); bottom: calc(28px + var(--sb)); }
+    #touch #bReload { width: 62px; height: 62px;
+      right: calc(23px + var(--sr)); bottom: calc(136px + var(--sb)); }
+    #touch .top { width: 40px; height: 40px; left: calc(8px + var(--sl)); }
+    #bPause { top: calc(6px + var(--st)); }
+    #bRestart { top: calc(52px + var(--st)); }
+    #bFull { top: calc(98px + var(--st)); }
+    @media (orientation: landscape) and (max-aspect-ratio: 8/5), (orientation: portrait) and (min-aspect-ratio: 5/8) {
+      #touch .top { top: calc(4px + var(--st)); }
+      #touch #bRestart { left: calc(54px + var(--sl)); }
+      #touch #bFull { left: calc(100px + var(--sl)); }
+    }
+    #bMenu { display: none; position: fixed; left: 50%; bottom: 14%; transform: translateX(-50%); z-index: 5; }
+    body.halted #bMenu { display: block; }
+    /* phone held upright: the whole game is turned sideways */
+    @media (orientation: portrait) {
+      body.touch.playing { inset: auto; top: 0; left: 0; width: 100vh; width: 100dvh; height: 100vw;
+        transform-origin: 0 0; transform: translateX(100vw) rotate(90deg);
+        --sl: env(safe-area-inset-top); --sr: env(safe-area-inset-bottom); --st: env(safe-area-inset-right); --sb: env(safe-area-inset-left); }
+    }
+  </style>
+</head>
+<body>
+  <div id="lobby">
+    <h1>Ass Hunter</h1>
+    <canvas id="title" width="652" height="440"></canvas>
+    <div class="row">
+      <button onclick="AssHunter.solo()">Одиночна гра</button>
+      <button onclick="AssHunter.pairs()">Новий режим</button>
+    </div>
+    <div class="row">
+      <button onclick="AssHunter.newRoom()">Гра на двох</button>
+      <span>або</span>
+      <input id="code" placeholder="КОД" maxlength="12" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" onkeydown="if(event.key==='Enter')AssHunter.join(this.value)">
+      <button onclick="AssHunter.join(document.getElementById('code').value)">Приєднатися</button>
+    </div>
+    <div id="volume">
+      <label for="vol-music">Музика</label><input type="range" id="vol-music" min="0" max="100" step="5">
+      <label for="vol-fx">Ефекти</label><input type="range" id="vol-fx" min="0" max="100" step="5">
+    </div>
+    <div id="version"></div>
+  </div>
+  <canvas id="game"></canvas>
+  <div id="touch">
+    <div id="zone"><div id="stick"><div id="knob"></div></div></div>
+    <button id="bFire" aria-label="Постріл"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg></button>
+    <button id="bReload" aria-label="Перезарядка"><svg viewBox="0 0 24 24"><path d="M5 21v-13l2-4 2 4v13zM15 21v-13l2-4 2 4v13zM5 17h4M15 17h4"/></svg></button>
+    <button id="bPause" class="top" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button id="bRestart" class="top" aria-label="Перезапуск рівня"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg></button>
+    <button id="bFull" class="top" aria-label="На весь екран"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  </div>
+  <button id="bMenu" onclick="AssHunter.menu()">Меню</button>
+  <div id="status"></div>
+  <div id="help"><b>W</b> вперед &nbsp; <b>S</b> назад &nbsp; <b>A</b>/<b>D</b> поворот &nbsp; <b>Пробіл</b> постріл &nbsp;
+    <b>R</b> перезарядка &nbsp; <b>Esc</b> пауза &nbsp; <b>Q</b> перезапуск рівня</div>
+  <script src="swfdraw.js?v=1.13.0"></script>
+  <script src="game.js?v=1.13.0"></script>
+  <script>AssHunter.start();</script>
+</body>
+</html>

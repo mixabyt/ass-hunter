@@ -1,0 +1,9 @@
+{
+  "name": "asshunter-coop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ass Hunter co-op for two players in the browser",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
